@@ -18,7 +18,7 @@ check('walking, dashing and blinking stop at the west cliff',`
   choice=id; start();
   for(const skill of [2,5,-1]){
    Object.assign(player,{x:70,y:660}); keys.d=true;
-   if(skill>=0)cast(skill,true);
+   if(skill>=0)cast(skill);
    else for(let j=0;j<120;j++)control(player,2);
    assert(player.x>80 && player.x<110);
    assert(free(player.x,player.y,player.r));
@@ -97,4 +97,57 @@ check('moving units separate and a shot cannot pass through a cliff',`
  shots.push({a:player,b:enemy,x:player.x,y:player.y,n:100});
  projectiles(1);
  assert.equal(shots.length,0);assert.equal(enemy.hp,enemy.max);
+`);
+const duel=`
+ Object.assign(player, {x:625,y:615});
+ const enemy=(x,y)=>spawn(1,'soldier',{x,y},1000,10,15,1);
+`;
+check('warrior Q hits the forward sector only',duel+`
+ const front=enemy(665,615),side=enemy(625,665),back=enemy(585,615);
+ cast(0,point(700,615));
+ assert(front.hp<front.max);
+ assert.equal(side.hp,side.max);assert.equal(back.hp,back.max);
+`);
+check('W rejects empty ground, hidden and distant units without spending resources',duel+`
+ const u=enemy(670,615);
+ cast(1,point(590,640));u.seen=false;cast(1,u);
+ u.seen=true;u.x=800;cast(1,u);
+ assert.equal(player.mp,300);assert.equal(cd[1],0);assert.equal(shots.length,0);
+`);
+check('W tracks the selected moving enemy past a nearer unit',duel+`
+ const first=enemy(650,615),selected=enemy(694,615);
+ cast(1,selected);selected.y-=24;
+ projectiles(.35);
+ assert(selected.hp<selected.max);assert.equal(first.hp,first.max);
+ assert.equal(player.mp,260);assert(cd[1]>clock);
+`);
+check('manual aim wins over sideways movement and existing attack lock',duel+`
+ keys.a=true;lock=enemy(570,615);
+ cast(2,point(682,615));
+ assert(player.x>665);assert(Math.abs(player.y-615)<1);
+`);
+check('ranger Q travels in the aimed direction and stops at the first unit',`
+ choice=1;start();
+`+duel+`
+ const front=enemy(664,615),rear=enemy(695,615);
+ cast(0,point(705,615));
+ assert.equal(shots.length,3);
+ assert(shots.every(s=>s.dx>.95));
+ projectiles(.5);
+ assert(front.hp<front.max);assert.equal(rear.hp,rear.max);
+`);
+check('mage Q bursts at first impact, not at the cursor',`
+ choice=2;start();
+`+duel+`
+ const u=enemy(665,615),v=enemy(690,628),behind=enemy(577,615);
+ cast(0,point(720,615));assert.equal(shots.length,1);
+ projectiles(.4);
+ assert(u.hp<u.max&&v.hp<v.max);assert.equal(behind.hp,behind.max);
+`);
+check('every R respects a chosen ground point after movement',duel+`
+ for(const id of [0,1,2]){
+  choice=id;start();Object.assign(player,{x:625,y:615,lv:4});
+  cast(3,point(685,615));player.x=585;
+  assert.equal(zones[0].p.x,685);assert.equal(zones[0].p.y,615);
+ }
 `);

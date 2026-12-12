@@ -1,14 +1,14 @@
 'use strict';
 const $=id=>document.getElementById(id), canvas=$('field'), ctx=canvas.getContext('2d');
 const heroes=[
- {name:'凌霄',role:'战士 · 突进收割',pic:'dawn',color:'#4ffaff',hp:1250,range:33,atk:84,rate:.70,skills:['横扫','御风','突刺','雷暴']},
- {name:'烬羽',role:'射手 · 远程速攻',pic:'ember',color:'#ffad40',hp:880,range:108,atk:64,rate:.55,skills:['连射','疾风','翻滚','箭雨']},
- {name:'夜弦',role:'法师 · 范围控制',pic:'moon',color:'#df8dff',hp:945,range:96,atk:68,rate:.74,skills:['星爆','月华','幻步','天陨']}
+ {name:'凌霄',role:'战士 · 突进收割',pic:'dawn',color:'#4ffaff',hp:1250,range:33,atk:84,rate:.70,skills:['风斩','引雷','突刺','雷暴']},
+ {name:'烬羽',role:'射手 · 远程速攻',pic:'ember',color:'#ffad40',hp:880,range:108,atk:64,rate:.55,skills:['散射','追焰','翻滚','箭雨']},
+ {name:'夜弦',role:'法师 · 范围控制',pic:'moon',color:'#df8dff',hp:945,range:96,atk:68,rate:.74,skills:['星爆','汲月','幻步','天陨']}
 ];
 const desc=[
- ['挥扫周围敌人，命中后回复生命','加速并减免 55% 伤害，持续 3 秒','向前突进，击伤落点周围的敌人','蓄力引雷，重创并眩晕周围的敌人'],
- ['朝指定方向射出三支箭，命中首个目标','提升移速和攻速，持续 3 秒','向前翻滚，重置普通攻击','向指定区域倾泻 5 波箭雨'],
- ['在指定区域引爆星芒，造成减速','恢复生命并短暂减伤','在原地引爆法阵后快速移动','延迟召唤陨星，眩晕并重创范围内敌人']
+ ['朝瞄准方向挥斩，命中前方扇区内的敌人并回血','锁定一名敌人，雷击减速，自身加速并减伤','向指定位置突进，击伤落点周围的敌人','在指定区域召唤雷暴，造成伤害和眩晕'],
+ ['朝指定方向射出三支箭，每支命中首个目标','锁定一名敌人射出追踪箭，自身提升移速和攻速','向指定位置翻滚，重置普通攻击','向指定区域倾泻 5 波箭雨'],
+ ['沿直线发射星核，命中首个敌人时爆炸并减速','锁定一名敌人，命中后短暂眩晕并汲取生命','在原地引爆法阵后向指定位置移动','延迟召唤陨星，眩晕并重创范围内敌人']
 ];
 const colors=['#4fdcff','#ff545e','#f4bb61'];
 const blue=point(106,1109),red=point(1145,105);
@@ -29,6 +29,11 @@ const gear=[
 ];
 const costs=[35,40,35,85,0,0,0,0],cooldowns=[3.8,10,6,28,3,42,45,27];
 const keysFor='qwerbfg4';
+const heights={hero:42,soldier:21,caster:20,cannon:24,tower:65,core:76,drake:49,golem:44};
+function unitHeight(a){return heights[a.type]}
+const arcHalf=Math.PI/3,arrowAngles=[-.16,0,.16];
+const qRange=[84,190,175],wRange=[115,150,145],rRange=[120,175,170],rRadius=[64,82,77];
+const orbRadius=44;
 let mode='lobby',choice=0,audio,muted=false,units,player,bases,gold,kills,deaths,cs,assists,scores,clock,wave,waveIndex,fx,shots,cd,keys,dest,lock,stick,aim,bannerUntil,recall,inventory,wards,zones,shake=0,attackMove,preview,visibilityAt;
 function spawn(team,type,pos,hp,atk,range,rate,lane=1,id=0,offset=0){
  const hero=type==='hero',building=type==='tower'||type==='core',monster=team===2;
@@ -89,7 +94,7 @@ function start(){
   m.home=p;
  });
  setupHud();updateSight();render();
- banner('先在基地购买装备　·　跟随小兵推进',4);
+ banner('Q 瞄方向　·　W 锁敌　·　E 位移　·　R 选区域',4);
 }
 function protectedSite(u){
  if(!u.building)return false;
@@ -196,48 +201,96 @@ function blast(a,p,r,damage,stun=0){
  return count;
 }
 function movement(){return point((keys.d?1:0)-(keys.a?1:0)+stick.x,(keys.s?1:0)-(keys.w?1:0)+stick.y)}
-function aimPoint(i,auto=false){
- const a=player,b=lock?.hp>0&&lock.seen?lock:target(a,182,true);
- const v=movement(),blink=i===2||i===5;
- let p=(!auto&&aim?point(aim.x/zoom+camX,aim.y/zoom+camY):null);
- if(blink&&(v.x||v.y))p=point(a.x+v.x*100,a.y+v.y*100);
- p=p||b||dest||red;
- const theta=Math.atan2(p.y-a.y,p.x-a.x),len=Math.min(dist(a,p),blink?i===5?108:80:i===7?120:155);
- const q=point(a.x+Math.cos(theta)*len,a.y+Math.sin(theta)*len);
- if(blink){
-  const end={x:a.x,y:a.y,r:a.r};
-  slide(end,q.x-a.x,q.y-a.y,false);return point(end.x,end.y);
+// Hit-test the visible body down to the ground contact, including small minions.
+function enemyAt(p,allowBuildings=false){
+ let best=null,score=Infinity;
+ for(const u of units){
+  if(!u.team||!u.seen||u.hp<=0||(!allowBuildings&&u.building))continue;
+  const h=unitHeight(u),dx=Math.abs(p.x-u.x),dy=p.y-u.y;
+  const d=Math.hypot(dx,dy-clamp(dy,-h*.86,0));
+  const rank=d+Math.abs(dy+h*.35)*.12;
+  if(d<=u.r+5&&rank<score){best=u;score=rank}
  }
- return q;
+ return best;
 }
-function cast(i,auto=false){
+function inSector(a,u,theta){
+ const dx=u.x-a.x,dy=u.y-a.y,d=Math.hypot(dx,dy);
+ return d<=qRange[0]+u.r&&dx*Math.cos(theta)+dy*Math.sin(theta)>=d*Math.cos(arcHalf)&&straight(a,u,0,false);
+}
+function castRange(i){
+ return [qRange[choice],wRange[choice],80,rRange[choice],0,108,95,120][i];
+}
+function skillPlan(i,cursor){
+ const a=player,v=movement(),dash=i===2||i===5;
+ const range=castRange(i);
+ let p=cursor,b=null;
+ if(!p){
+  if(dash&&(v.x||v.y))p=point(a.x+v.x*range,a.y+v.y*range);
+  else{
+   const candidates=units.filter(u=>u.team&&!u.building&&u.seen&&u.hp>0&&dist(a,u)<=range+u.r&&straight(a,u,0,false));
+   b=candidates.includes(lock)?lock:candidates.sort((l,r)=>Number(r.hero)-Number(l.hero)||dist(a,l)-dist(a,r))[0];
+   p=b||dest||point(a.x+a.face*range,a.y);
+  }
+ }else if(i===0||i===1){
+  b=enemyAt(p);
+  if(b)p=b;
+ }
+ const theta=Math.atan2(p.y-a.y,p.x-a.x),len=Math.min(dist(a,p),range);
+ const end=point(a.x+Math.cos(theta)*len,a.y+Math.sin(theta)*len);
+ let error='';
+ if(i===1){
+  if(!b)error='请指向一个敌方单位';
+  else if(dist(a,b)>range+b.r)error='目标超出射程';
+  else if(!straight(a,b,0,false))error='岩壁阻挡了目标';
+ }else if(dash){
+  const probe={x:a.x,y:a.y,r:a.r};
+  slide(probe,end.x-a.x,end.y-a.y,false);
+  end.x=probe.x;end.y=probe.y;
+  if(dist(a,end)<2)error='前方有障碍';
+ }else if(i===7&&!free(end.x,end.y,2))error='请在开阔处或草丛中放置';
+ else if(i===3&&!free(end.x,end.y,0,false))error='落点在岩壁内';
+ return {end,theta,range,b,error};
+}
+function cast(i,cursor=null){
  const a=player;
- if(mode!=='play'||a.hp<=0||a.stun>clock||cd[i]>clock)return;
+ if(mode!=='play'||a.hp<=0)return;
+ if(a.stun>clock)return banner('眩晕中',.5);
+ if(cd[i]>clock)return banner('冷却剩余 '+(cd[i]-clock).toFixed(1)+' 秒',.48);
  if(i===3&&a.lv<4)return banner('达到 4 级解锁终极技能',1.5);
  if(a.mp<costs[i])return banner('法力不足',1);
- const end=aimPoint(i,auto),dmg=a.atk,c=heroes[choice].color;
- if((i===2||i===5)&&dist(a,end)<2)return banner('前方有障碍',1);
- if(i===7&&!free(end.x,end.y,2))return banner('请在开阔处或草丛中放置',1);
- if((i===3&&choice||i===0&&choice===2)&&!free(end.x,end.y,0,false))return banner('落点在岩壁内',1);
+ const {end,b,theta,error}=skillPlan(i,cursor),dmg=a.atk,c=heroes[choice].color;
+ if(error)return banner(error,.85);
+ if(a.wind)a.wait=0;
  cd[i]=clock+cooldowns[i];a.mp-=costs[i];recall=0;a.wind=null;
- if(i===0||i===2||i===3)a.face=end.x<a.x?-1:1;
+ if(i<4||i===5){
+  a.face=end.x<a.x?-1:1;
+  a.castFace=a.face;a.castUntil=clock+.15;
+ }
  tone([420,520,710,170,320,790,460,640][i],.32,i===3?960:160,.08);
  if(i<4){a.revealed=clock+1.5;a.swing=clock+.23}
  if(i===0){
-  if(choice===0&&blast(a,a,71,dmg*2.05))a.hp=Math.min(a.max,a.hp+100);
-  if(choice===1)for(const angle of [-.16,0,.16]){
-   const theta=Math.atan2(end.y-a.y,end.x-a.x)+angle;
-   shots.push({a,x:a.x,y:a.y,dx:Math.cos(theta),dy:Math.sin(theta),left:190,n:dmg*.83*a.power,color:c});
+  if(choice===0){
+   let connected=false;
+   for(const u of units)if(u.team&&u.hp>0&&!u.building&&inSector(a,u,theta)){
+    hit(a,u,dmg*2.1*a.power);u.slow=clock+.9;connected=true;
+   }
+   if(connected)a.hp=Math.min(a.max,a.hp+100);
+   fx.push({x:a.x,y:a.y,theta,life:.24,total:.24,c});
+  }else for(const angle of choice===1?arrowAngles:[0]){
+   const t=theta+angle;
+   shots.push({a,x:a.x,y:a.y,dx:Math.cos(t),dy:Math.sin(t),left:qRange[choice],
+    n:dmg*(choice===1?.83*a.power:2.35),color:c,orb:choice===2,width:choice===1?2:6});
   }
-  if(choice===2)zones.push({a,p:end,r:54,n:dmg*2.35,at:clock+.23,stun:0,left:1});
  }else if(i===1){
-  a.buff=clock+3;if(choice===2)a.hp=Math.min(a.max,a.hp+235);effect(a,39,c);
+  shots.push({a,b,x:a.x,y:a.y,n:dmg*[1.25,1.35,1.55][choice]*a.power,color:c,guided:true});
+  if(choice!==2)a.buff=clock+3;
+  effect(b,18,c,'',.2);
  }else if(i===2||i===5){
   if(i===2&&choice===2)blast(a,a,52,dmg*1.5);
   effect(a,0,i===5?'#ffe080':c,'',.27,end);Object.assign(a,end);a.path=dest=lock=null;a.wait=0;spread();
   if(i===2&&!choice)blast(a,a,48,dmg*1.65);
  }else if(i===3){
-  zones.push({a,p:choice?end:point(a.x,a.y),r:choice?82:90,n:dmg*(choice===1?1.08:4.55),at:clock+(choice===2?.72:.34),stun:choice===1?0:1.6,left:choice===1?5:1,ult:true});
+  zones.push({a,p:end,r:rRadius[choice],n:dmg*(choice===1?1.08:4.55),at:clock+(choice===2?.6:.25),stun:choice===1?0:1.6,left:choice===1?5:1,ult:true});
  }else if(i===4){dest=lock=null;recall=clock+2.5}
  else if(i===6){
   for(const u of units)if(u.hero&&!u.team&&u.hp>0&&dist(u,a)<95){u.hp=Math.min(u.max,u.hp+245);effect(u,44,'#79ffa2')}
@@ -375,25 +428,51 @@ function launch(a){
  }else shots.push({a,b,x:a.x,y:a.y,n,color});
  if(a===player)tone(300,.11,80);
 }
+// The aim guide and the moving projectile use the same collision sweep.
+// Hidden units can intercept the shot without giving away their position.
+function traceShot(p,dx,dy,length,width,previewOnly){
+ for(let t=0;t<length;){
+  const step=Math.min(length-t,2),x=p.x+dx*step,y=p.y+dy*step;
+  if(!free(x,y,0,false))return {wall:true};
+  p.x=x;p.y=y;t+=step;
+  for(const u of units){
+   if(!u.team||u.hp<=0||(previewOnly&&!u.seen))continue;
+   if((u.x-x)**2+(u.y-y)**2<=(u.r+width)**2)return {unit:u};
+  }
+ }
+ return null;
+}
 function projectiles(dt){
  for(const s of shots){
-  if(s.b?.hp<=0){s.done=true;continue}
-  let step=dt*(s.b?350:445);
-  const d=s.b?dist(s,s.b):s.left;
-  const dx=s.b?(s.b.x-s.x)/(d||1):s.dx,dy=s.b?(s.b.y-s.y)/(d||1):s.dy;
-  step=Math.min(step,d);
-  while(step>0){
-   const f=Math.min(2,step);s.x+=dx*f;s.y+=dy*f;step-=f;
-   if(!free(s.x,s.y,0,false)){s.done=true;break}
-   if(!s.b){
-    s.left-=f;
-    const u=units.find(u=>u.team!==s.a.team&&u.hp>0&&dist(u,s)<u.r+2);
-    if(u){if(!u.building)hit(s.a,u,s.n);s.done=true;break}
+  if(!s.b){
+   const step=Math.min(s.left,dt*(s.orb?390:525));
+   const contact=traceShot(s,s.dx,s.dy,step,s.width,false);
+   s.left-=step;
+   if(contact||s.left<.01){
+    s.done=true;
+    if(s.orb)blast(s.a,s,orbRadius,s.n);
+    else if(contact?.unit&&!contact.unit.building)hit(s.a,contact.unit,s.n);
+    if(contact)effect(s,10,s.color,'',.15);
+   }
+   continue;
+  }
+  if(s.b.hp<=0){s.done=true;continue}
+  const d=dist(s,s.b),k=Math.min(1,dt*(s.guided?535:350)/(d||1));
+  const next=point(s.x+(s.b.x-s.x)*k,s.y+(s.b.y-s.y)*k);
+  if(!straight(s,next,0,false)){s.done=true;continue}
+  s.x=next.x;s.y=next.y;
+  if(k===1){
+   s.done=true;hit(s.a,s.b,s.n);
+   if(s.guided){
+    effect(s.b,25,s.color,'',.27);
+    if(s.a.id===0)s.b.slow=clock+1.65;
+    if(s.a.id===2){
+     s.b.stun=Math.max(s.b.stun,clock+.65);
+     if(s.a.hp>0)s.a.hp=Math.min(s.a.max,s.a.hp+160);
+    }
+    tone(750,.12,285);
    }
   }
-  if(s.done)continue;
-  if(s.b&&dist(s,s.b)<1){s.done=true;hit(s.a,s.b,s.n)}
-  if(!s.b&&s.left<.01)s.done=true;
  }
  shots=shots.filter(s=>!s.done);
  for(const z of zones)if(z.at<=clock){

@@ -54,8 +54,6 @@ const heroRects=[
 ];
 const armyRects=[[25,8,344,393],[447,4,351,396],[845,54,408,320],[25,412,344,400],[447,412,351,398],[845,475,408,313],[0,820,397,429],[399,821,444,401],[844,912,410,269]];
 const structures=[[457,374,300,418],[814,381,440,409],[457,795,300,418],[814,798,440,422]];
-const heights={hero:42,soldier:21,caster:20,cannon:24,tower:65,core:76,drake:49,golem:44};
-function unitHeight(a){return heights[a.type]}
 function drawUnit(a){
  const x=a.x,y=a.y,t=a.type,c=a===player?'#81ef64':colors[a.team];
  const swinging=a.swing>clock;
@@ -73,7 +71,7 @@ function drawUnit(a){
  if(a===player&&recall)ring(x,y,18+(recall-clock)*8,'#91ffff',1.2,.62);
  if(a===player)ring(x,y,17+Math.sin(clock*4),'#ceffbe99',.55,.53);
  ctx.save();ctx.translate(x,y+2+(a.moving?Math.sin(clock*16+a.offset):0));
- if(!a.building)ctx.scale(a.face,1);
+ if(!a.building)ctx.scale(a.castUntil>clock?a.castFace:a.face,1);
  if(a.flash>0)ctx.globalAlpha=.93;
  const shift=swinging&&a.hero?width*.11:swinging&&!a.building?3:0;
  ctx.drawImage(img,...rect,-width/2+shift,-height,width,height);ctx.restore();
@@ -116,20 +114,74 @@ function minimap(){
  if(player.hp>0){ring(player.x*s,player.y*s,5,'#90ff75');ring(player.x*s,player.y*s,5,'white',1.4)}
  ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.strokeRect(camX*s,camY*s,w/zoom*s,h/zoom*s);ctx.restore();
 }
-function aimGuide(){
- if(player.hp<=0)return;
- if(keys[' '])ring(player.x,player.y,player.range,'#8cffc9',.8);
- if(preview===null)return;
- const p=aimPoint(preview),a=player,c='#94f7ff';
- if(preview===2||preview===5||preview===7){
-  line(a,p,c,1.5);ring(p.x,p.y,preview===7?20:8,c,1.2);
- }else if(choice===1&&preview===0){
-  const t=Math.atan2(p.y-a.y,p.x-a.x);
-  for(const ang of [t-.16,t,t+.16])line(a,point(a.x+Math.cos(ang)*190,a.y+Math.sin(ang)*190),c,1);
- }else{
-  const center=choice?p:a,r=preview===3?(choice?82:90):choice?54:71;
-  ring(center.x,center.y,r,'#21ffff22');ring(center.x,center.y,r,c,.93);
+function arrowGuide(a,p,width,c){
+ const len=dist(a,p);if(len<2)return;
+ ctx.save();ctx.translate(a.x,a.y);ctx.rotate(Math.atan2(p.y-a.y,p.x-a.x));
+ const tip=Math.min(len*.35,9);
+ ctx.beginPath();ctx.moveTo(0,-width);ctx.lineTo(len-tip,-width);
+ ctx.lineTo(len-tip,-width-3);ctx.lineTo(len,0);ctx.lineTo(len-tip,width+3);
+ ctx.lineTo(len-tip,width);ctx.lineTo(0,width);ctx.closePath();
+ ctx.fillStyle=c+'44';ctx.fill();ctx.strokeStyle=c;ctx.lineWidth=.95;ctx.stroke();
+ ctx.restore();
+}
+function reticle(u,c){
+ const r=u.r+5+Math.sin(clock*7);
+ ring(u.x,u.y,r,c+'44');ring(u.x,u.y,r,c,1.1);
+ for(let j=0;j<4;j++){
+  const x=Math.cos(j*Math.PI/2),y=Math.sin(j*Math.PI/2);
+  line(point(u.x+x*(r-4),u.y+y*(r-4)),point(u.x+x*(r+4),u.y+y*(r+4)),c,1.8);
  }
+}
+function aimGuide(){
+ const a=player,i=preview;
+ if(keys[' ']&&a.hp>0)ring(a.x,a.y,a.range,'#8cffc9',.8);
+ if(i===null||a.hp<=0){put('aimHint','');return}
+ const {end,b,theta,range,error}=skillPlan(i,aimPosition(i));
+ const issue=dragCast?.cancelled?'松手取消':i===3&&a.lv<4?'4 级解锁':cd[i]>clock?'技能冷却中':a.mp<costs[i]?'法力不足':error;
+ const c=issue?'#ff996c':'#7bffff';
+ const name=heroes[choice].skills[i]||extra[i-4];
+ const action=dragCast?'松手施放 · 拖回取消':clickCast?'左键施放 · 右键取消':'松键施放 · 右键取消';
+ put('aimHint',name+'　'+(issue||(i===1?'已锁定　':'')+action));
+ $('aimHint').classList.toggle('warn',!!issue);
+ ctx.save();ctx.lineJoin='round';
+ ring(a.x,a.y,range,'#063b5740');
+ ring(a.x,a.y,range,'#00182894',1.7);
+ ring(a.x,a.y,range,c+'c4',.8);
+ if(i===0&&choice===0){
+  ctx.beginPath();ctx.moveTo(a.x,a.y);
+  for(let j=0;j<=56;j++){
+   const t=theta-arcHalf+j*arcHalf/28,dx=Math.cos(t),dy=Math.sin(t);
+   let k=0;
+   while(k<range&&free(a.x+dx*(k+2),a.y+dy*(k+2),0,false))k+=2;
+   ctx.lineTo(a.x+dx*k,a.y+dy*k);
+  }
+  ctx.closePath();ctx.fillStyle=c+'55';ctx.fill();ctx.strokeStyle=c;ctx.lineWidth=1.2;ctx.stroke();
+  for(const u of units)if(u.team&&u.seen&&u.hp>0&&!u.building&&inSector(a,u,theta))reticle(u,'#ffdb63');
+ }else if(i===0){
+  for(const offset of choice===1?arrowAngles:[0]){
+   const p=point(a.x,a.y),t=theta+offset,width=choice===1?2:6;
+   const stop=traceShot(p,Math.cos(t),Math.sin(t),range,width,true);
+   arrowGuide(a,p,width,c);
+   if(choice===2){ring(p.x,p.y,orbRadius,c+'22');ring(p.x,p.y,orbRadius,c,1)}
+   if(stop?.unit)reticle(stop.unit,'#ffdc62');
+   else if(stop)ring(p.x,p.y,4,'#ff8751',1.4);
+  }
+ }else if(i===1){
+  for(const u of units)if(u.team&&u.seen&&!u.building&&u.hp>0&&dist(a,u)<=range+u.r&&straight(a,u,0,false)){
+   ring(u.x,u.y,u.r+3,'#fff4b0aa',.9);
+  }
+  if(b){line(a,b,c,1.4);reticle(b,issue?c:'#ffcf44')}
+ }else{
+  const radius=i===3?rRadius[choice]:i===7?10:a.r;
+  if(i===2||i===5)arrowGuide(a,end,4,c);
+  else{ctx.setLineDash([3,3]);line(a,end,c,.95);ctx.setLineDash([])}
+  ring(end.x,end.y,radius,c+'33');ring(end.x,end.y,radius,c,1.1);ring(end.x,end.y,2,c);
+  if(i===2&&choice!==1){
+   const p=choice===0?end:a;
+   ring(p.x,p.y,choice===0?48:52,c+'ac',.9);
+  }
+ }
+ ctx.restore();
 }
 function render(){
  if(!map.naturalWidth)return;
@@ -170,15 +222,27 @@ function render(){
  for(const s of shots)if(s.a.seen||s.b?.seen){
   const dx=s.b?s.b.x-s.x:s.dx,dy=s.b?s.b.y-s.y:s.dy;
   const length=Math.hypot(dx,dy)||1;
-  const x=s.x,y=s.y-(s.a.building?12+length*.24:9);
+  const x=s.x,y=s.y-(s.a.building?12+length*.24:s.b?9:0);
   const tail=point(x-dx*16/length,y-dy*16/length);
+  if(s.guided||s.orb){
+   ring(x,y,12,s.color+'44');ring(x,y,7,s.color,1.5);
+   line(point(x-dx*26/length,y-dy*26/length),point(x,y),s.color+'77',5);
+  }
   line(tail,point(x,y),s.color+'66',3);
   line(tail,point(x,y),s.color,1.1);
   ring(x,y,5,s.color+'66');ring(x,y,2.9,s.color);ring(x,y,1.4,'white');
  }
  for(const f of fx){
   const k=f.life/f.total;ctx.globalAlpha=k;
-  if(f.text)label(f.text,f.x,f.y-(1-k)*30,f.c,10);
+  if(f.theta!==undefined){
+   ctx.save();ctx.translate(f.x,f.y);ctx.rotate(f.theta);
+   ctx.globalCompositeOperation='lighter';
+   for(let j=0;j<3;j++){
+    ctx.beginPath();ctx.arc(0,0,qRange[0]*(1-k*.38)-j*7,-arcHalf,arcHalf*(1-k));
+    ctx.strokeStyle=j===1?'#ffffff':f.c;ctx.lineWidth=j===1?2:6;ctx.stroke();
+   }
+   ctx.restore();
+  }else if(f.text)label(f.text,f.x,f.y-(1-k)*30,f.c,10);
   else if(f.to){line(f,f.to,f.c,6*k);line(f,f.to,'white',1.6*k)}
   else{
    if(f.r>=40){

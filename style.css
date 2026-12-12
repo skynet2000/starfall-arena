@@ -129,3 +129,11 @@ main{left:6%;top:55%}header{display:none}
 #stick{bottom:58px}#notice{top:25%}
 #tools button{height:31px;width:31px}
 }
+#casting{position:absolute;right:161px;top:13px;padding:7px 11px;border-radius:4px;color:#f6db9f;font-size:13px}
+#aimHint{left:50%;bottom:146px;transform:translateX(-50%);background:#03121eef;border:1px solid #81e8e5b3;color:#dcffff;padding:7px 16px;font-size:13px;border-radius:3px;white-space:nowrap}
+#aimHint:empty,#aimHint:not(:empty)~#tip{display:none}
+#aimHint.warn{color:#ffd1aa;border-color:#eb9666}
+#bar button.aiming{border-color:#ceffff;box-shadow:0 0 0 2px #52eeff,0 0 20px #50cdff}
+@media(pointer:coarse),(max-width:850px){#casting{display:none}#aimHint{bottom:115px;font-size:12px;padding:5px 9px}}
+@media(max-height:490px){#aimHint{bottom:101px}}
+@media(max-width:610px){#aimHint{top:21%;bottom:auto}#hud:has(#aimHint:not(:empty)) #notice{display:none}}
