@@ -18,7 +18,7 @@ main{position:absolute;left:8%;top:52%;transform:translateY(-50%);text-shadow:0 
 small{font-size:13px;letter-spacing:3px}
 h1,h2{font-family:STSong,'Songti SC','Noto Serif CJK SC',serif;margin:1.5vh 0;letter-spacing:.06em}
 h1{font-size:min(7.6vw,12vh);line-height:1.25;background:linear-gradient(#fffdf1 25%,#ffdfa2 68%,#b78444);background-clip:text;-webkit-background-clip:text;color:transparent;text-shadow:none}
-.goal{letter-spacing:.18em;color:#dae8eb;font-size:clamp(13px,1.28vw,19px)}
+.goal{letter-spacing:.12em;color:#dae8eb;font-size:clamp(13px,1.28vw,19px)}
 #roster{display:flex;gap:18px;margin:6vh 0 2vh}
 #roster button{width:clamp(54px,9vh,90px);aspect-ratio:1;border:2px solid #85795c;border-radius:50%;background-size:480%;background-position:74% 17%;box-shadow:0 0 0 3px #061423;filter:saturate(.58)}
 #roster .chosen{filter:none;outline:1px solid #ffe3a3;outline-offset:4px;border-color:#fff2bf;box-shadow:0 0 26px #ffca7177}
@@ -31,20 +31,14 @@ h1{font-size:min(7.6vw,12vh);line-height:1.25;background:linear-gradient(#fffdf1
 #hud{pointer-events:none;text-align:center;text-shadow:1px 1px 3px black}
 #hud button,#stick{pointer-events:auto}
 #hud>div,#shop{position:absolute}
-#score,#stats,#shop,#tip,#store,article,#bar{background:linear-gradient(#102432f5,#04101bf5);border:1px solid #a98c57;box-shadow:0 3px 16px #0007}
-#score,#notice,#bar,#tip{left:50%;transform:translateX(-50%);white-space:nowrap}
+#score,#stats,#shop,#tip,#store,article,#panel{background:linear-gradient(#102432f5,#04101bf5);border:1px solid #a98c57;box-shadow:0 3px 16px #0007}
+#score,#notice,#panel,#tip{left:50%;transform:translateX(-50%);white-space:nowrap}
 #score{padding:8px 28px;top:-1px;font:bold 16px Georgia;border-radius:0 0 18px 18px}
 #score b{font-size:21px}
 #stats{top:10px;left:10px;padding:7px 12px;font-size:13px}
 #notice{top:14%;font-size:19px;font-weight:bold;text-shadow:0 1px 4px #000,0 2px 10px #000;pointer-events:none}
-#bar{display:flex;align-items:center;gap:6px;bottom:12px;padding:8px 12px;border-radius:9px}
-#bar button{position:relative;width:62px;height:64px;font-size:12px;border-radius:5px;overflow:hidden;background:radial-gradient(ellipse at bottom,var(--c),#081420 95%);text-shadow:1px 1px 2px #000}
-#bar b{display:block;font-size:25px;line-height:34px}
-#bar em{position:absolute;inset:0;display:grid;place-items:center;background:#05111cd9;font:bold 19px Georgia}
 #shop{bottom:18px;left:14px;padding:10px;color:#ffdb78;border-radius:4px}
-#store{bottom:69px;left:14px;padding:8px}
-#store button{display:block;padding:10px;width:100%}
-#tip{bottom:104px;padding:9px;font-size:13px}
+#tip{bottom:150px;padding:9px;font-size:13px}
 #tip:empty{display:none}
 #stick{display:none;width:108px;height:108px;border-radius:50%;border:2px solid #efd49a88;background:#06152566;left:22px;bottom:72px}
 #stick i{display:block;border-radius:50%;margin:29px;width:46px;height:46px;background:#cfedef88;border:1px solid white}
@@ -55,8 +49,6 @@ h2{font-size:36px}
 #info{line-height:2;color:#dce5e6;margin:18px 0 28px}
 @media(pointer:coarse),(max-width:760px){
 #stick{display:block}
-#bar{left:auto;right:8px;transform:none;gap:3px;padding:4px}
-#bar button{width:49px;height:54px;padding:0}
 #stats{top:51px;left:6px;font-size:11px}
 #notice{font-size:14px;top:22%}
 #tools button{width:32px;height:32px;font-size:17px}
@@ -72,11 +64,68 @@ h1{font-size:14vw}
 #roster{margin:3vh 0 2vh}
 header{font-size:11px}
 #stats{top:44px}
-#bar button{width:44px;font-size:11px}
 #shop{font-size:12px;padding:7px;bottom:22px;left:6px}
 }
 @media(max-height:550px){
 main{left:6%;top:55%}header{display:none}
 #roster{margin:4vh 0}#roster button{width:45px}
 .gold{padding:9px 0}article{padding:10px}#info{margin:10px 0;font-size:13px;line-height:1.6}
+}
+#panel{display:flex;align-items:center;gap:14px;bottom:5px;padding:9px 16px;border-radius:28px 28px 4px 4px;border-top:2px solid #e6c482;box-shadow:inset 0 0 0 3px #060f17,0 5px 24px #000a}
+#portrait{width:83px;height:83px;border-radius:50%;border:2px solid #f5ce88;background-size:480%;background-position:74% 17%;position:relative;box-shadow:0 0 0 3px #07111c,0 0 0 4px #846335}
+#level{position:absolute;bottom:-9px;left:calc(50% - 13px);background:#081829;border:1px solid #eac782;border-radius:50%;width:26px;line-height:24px}
+#bar{display:flex;gap:5px;margin:0 0 5px;align-items:center}
+#bar button{border:1px solid #cfab6e;width:54px;height:54px;padding:0;margin:0 0 14px;position:relative;background-image:url(skillsAtlas.webp);background-size:400%;box-shadow:0 0 0 2px #060e15;color:#fff4cb;font-size:12px}
+#bar button:nth-child(n+5){width:38px;height:38px;margin-bottom:0}
+#bar button:nth-child(5){margin-left:7px}
+#bar button.low{filter:saturate(.2) brightness(.65)}
+#bar button:hover{box-shadow:0 0 11px #70ceff88}
+#bar b{position:absolute;top:0;left:0;padding:1px 4px;background:#000c;font: bold 12px Georgia;z-index:1}
+#bar span{position:absolute;top:100%;margin-top:2px;left:0;right:0;font-size:11px;letter-spacing:1px}
+#bar em{position:absolute;inset:0;display:grid;place-items:center;background:#050913bf;font:bold 15px Georgia}
+.meter{position:relative;height:15px;background:#091521;border:1px solid #483725;overflow:hidden}
+.meter i{display:block;height:100%;background:linear-gradient(#6cba48,#29732e)}
+#energy{background:linear-gradient(#18abcd,#135196)}
+.meter span{position:absolute;inset:0;font:bold 11px/13px sans-serif;color:white}
+#bag,#items{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+#bag i,#items i{width:33px;height:33px;border:1px solid #8e7849;background-color:#040c11;display:inline-block}
+#bag i{pointer-events:auto}
+.equipped{background-image:url(gearAtlas.webp);background-size:300%}
+#store{bottom:76px;left:14px;padding:15px;max-width:calc(100vw - 28px);pointer-events:auto}
+#shopHead{font:700 21px serif;letter-spacing:3px;margin-bottom:14px}
+#close{float:right;font-size:18px}
+#items{grid-template-columns:1fr 1fr;gap:6px}
+#items button{width:215px;display:flex;align-items:center;padding:7px;gap:8px;text-align:left}
+#items i{width:43px;height:43px}
+#items small{font-size:12px;display:block;letter-spacing:0;color:#b5ccdb;margin-top:3px}
+#items strong{font-size:13px;color:#ffd571;margin-left:auto}
+#items button:disabled{opacity:.58;cursor:default;filter:saturate(.65)}
+#shopInfo{margin-top:10px;font-size:13px}
+@media(max-width:1050px),(pointer:coarse){
+#portrait,#bag{display:none}#panel{padding:6px 9px;bottom:3px;border-radius:8px;left:auto;right:6px;transform:none}
+#bar{gap:4px}#bar button,#bar button:nth-child(n+5){width:clamp(35px,6vw,46px);height:clamp(35px,6vw,46px);margin:0 0 13px}
+#bar button:nth-child(5){margin-left:0}
+#bar b{font-size:9px}
+.meter{height:11px}.meter span{font:10px/10px sans-serif}
+#notice{top:18%;font-size:14px}
+}
+@media(max-width:610px){
+#panel{width:calc(100vw - 12px);justify-content:center}
+#bar{gap:3px}
+#bar button,#bar button:nth-child(n+5){width:calc((100vw - 54px)/8);height:calc((100vw - 54px)/8)}
+#stick{left:14px;bottom:118px}
+#shop{left:auto;right:12px;bottom:119px}
+#store{bottom:178px;padding:9px}
+#items button{width:calc((100vw - 56px)/2);gap:4px;font-size:13px;padding:4px}
+#items small{font-size:10px}#items i{width:28px;height:28px;flex:none}
+#items strong{font-size:11px}#notice{top:24%;font-size:13px}
+#info{font-size:12px}.goal{font-size:12px;letter-spacing:.03em}
+}
+@media(max-height:530px){
+#store{top:5px;bottom:auto;left:5px;padding:6px}
+#shopHead{margin-bottom:6px}
+#items i{width:32px;height:32px}
+#items button{padding:3px}
+#stick{bottom:58px}#notice{top:25%}
+#tools button{height:31px;width:31px}
 }

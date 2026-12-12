@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>星陨战境 · STARFALL ARENA</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <canvas id="field"></canvas>
@@ -13,9 +13,9 @@
  <div id="art"></div><div class="shade"></div>
  <header><svg viewBox="0 0 64 64" width="42" fill="currentColor"><path d="M32 0l6 24 22 5-22 5-6 29-6-29-22-5 22-5zM4 9l17 11-2 4zm56 0L43 20l2 4zM9 37l12 4 5 13zm46 0l-12 4-5 13z"/></svg> STARFALL <b>ARENA</b></header>
  <main>
- <small>━━━━　 5 V 5　·　三路人机对战</small>
+ <small>━━━━　 5 V 5　·　灵溪峡谷　·　人机对战</small>
  <h1>星陨战境</h1>
- <div class="goal">与队友推进兵线，摧毁敌方水晶</div>
+ <div class="goal">借草丛伏击，攻破防御塔，摧毁敌方水晶</div>
  <div id="roster"></div>
  <div id="caption"></div>
  <button class="gold" id="start">进入战场　⟫</button>
@@ -28,12 +28,12 @@
  <div id="stats"></div>
  <div id="notice"></div>
  <div id="stick"><i></i></div>
- <div id="bar"></div>
+ <div id="panel"><div id="portrait"><b id="level"></b></div><div id="meters"><div id="bar"></div><div class="meter"><i id="life"></i><span id="hp"></span></div><div class="meter"><i id="energy"></i><span id="mana"></span></div></div><div id="bag"></div></div>
  <button id="shop"></button>
- <div id="store" hidden></div>
+ <div id="store" hidden><div id="shopHead">基地商店<button id="close">×</button></div><div id="items"></div><div id="shopInfo"></div></div>
  <div id="tip"></div>
 </div>
 <div id="tools"><button id="sound" aria-label="音效"></button><button id="full" aria-label="全屏">⛶</button><button id="pause" hidden>Ⅱ</button></div>
 <div id="modal" hidden><article><small>✦　STARFALL ARENA　✦</small><h2 id="title"></h2><div id="info"></div><button id="go" class="gold"></button><button id="back">返回选人</button></article></div>
-<script src="game.js"></script>
+<script src="terrain.js?v=2"></script><script src="game.js?v=2"></script><script src="hud.js?v=2"></script><script src="render.js?v=2"></script>
 </body></html>
